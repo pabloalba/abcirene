@@ -44,4 +44,3 @@ func mark_as_current():
 	
 func mark_as_success():
 	set_texture(text_success)
-	#get_node("ColorRect").color = Color(0, 1, 1, 1)

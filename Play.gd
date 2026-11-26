@@ -3,7 +3,6 @@ extends ColorRect
 const MODE_PLAYER = 0
 const MODE_ANIM = 1
 const MODE_SUCCESS = 2
-const MIN_TIME_KEYBOARD = 0.5
 # "pie", "pisa",
 var words_mslcp = ["mesa", "mula", "casa", "cole", "oso", "mamá", "papá", "pupa", "pala", "polo", "sopa", "copa", "pico", "ola", "saco", "cama", "sapo", "mapa", "come", "cola", "lupa", "peso", "pila", "púa", "mío", "cose"]
 var words_tjzr = ["pato", "moto", "tomate", "pelota", "maleta", "zumo", "rosa", "ropa", "ojo", "caja", "perro", "carro", "lazo", "pozo", "taza", "rata", "pijama", "tío", "río", "patata", "zapato", "rojo", "moja"]
@@ -39,8 +38,6 @@ var current_space_num = 0
 var current_words
 var current_word_num
 var words_letters = []
-var time_keyboard = 0
-var last_key = null
 
 func _ready():
 	if globals.settings["settings"]["rotate"]:
@@ -76,8 +73,6 @@ func _ready():
 	word_containers.append(get_node("Phrase"))
 	drag = false
 	mode = MODE_PLAYER
-	last_key = null
-	time_keyboard = 0
 	generate_words()
 	restart_game()
 
@@ -98,8 +93,10 @@ func restart_game():
 	spaces = []
 
 	for lc in ["Word1", "Word2", "Word3", "Word4", "Word5", "Word6", "Phrase"]:
-		for node in get_node(lc + "/VBoxContainer/letters").get_children():
-			get_node("Phrase/VBoxContainer/letters").remove_child(node)
+		var letters_container = get_node(lc + "/VBoxContainer/letters")
+		for node in letters_container.get_children():
+			letters_container.remove_child(node)
+			node.queue_free()
 
 
 	current_words = select_words()
@@ -190,7 +187,6 @@ func addValidLetters(letters):
 			l.get_node("Label").set("custom_colors/font_color", "#807f85")
 
 func _process(delta):
-	time_keyboard += delta
 	if mode == MODE_ANIM:
 		failsafe -= delta
 		if failsafe <=0:
@@ -439,9 +435,12 @@ func _play_word(safe_name, play_aplause):
 		music_player.connect("finished", self, "play_aplause", [music_player])
 
 func play_aplause(who):
-	get_node("AudioStreamPlayer").disconnect("finished", self, "play_aplause")
-	get_node("AudioStreamPlayer").stream = aplause
-	get_node("AudioStreamPlayer").play()
+	var music_player = get_node("AudioStreamPlayer")
+	if music_player.is_connected("finished", self, "play_aplause"):
+		music_player.disconnect("finished", self, "play_aplause")
+	aplause.set_loop(false)
+	music_player.stream = aplause
+	music_player.play()
 
 
 func _on_img_gui_input( ev, num ):
@@ -457,15 +456,13 @@ func _on_Letter_gui_input(ev, l):
 	if ev is InputEventMouseButton:
 		if ev.button_index == BUTTON_LEFT:
 			if ev.pressed:
-				if globals.settings["words"]["all_alphabet"] or l in words_letters:
+				if globals.all_alphabet or l in words_letters:
 					_on_letter_pressed(l)
 
 func _input(ev):
-	if ev is InputEventKey:
+	if ev is InputEventKey and ev.pressed and not ev.echo and ev.unicode > 0:
 		var l = char(ev.unicode).to_lower()
-		if l != last_key or time_keyboard > MIN_TIME_KEYBOARD:
-			time_keyboard = 0
-			last_key = l
+		if l in alphabet:
 			_on_letter_pressed(l)
 
 
